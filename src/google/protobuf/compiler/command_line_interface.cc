@@ -69,6 +69,7 @@
 #include "absl/strings/str_replace.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
+#include "absl/strings/strip.h"
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
 #include "google/protobuf/compiler/code_generator.h"
@@ -2760,6 +2761,17 @@ CommandLineInterface::InterpretArgument(const std::string& name,
               << PROTOBUF_VERSION_SUFFIX << std::endl;
     return PARSE_ARGUMENT_DONE_AND_EXIT;  // Exit without running compiler.
 
+  } else if (name == "--require_version") {
+    const std::string full_version = absl::StrCat(
+        ::google::protobuf::internal::ProtocVersionString(PROTOBUF_VERSION),
+        PROTOBUF_VERSION_SUFFIX);
+    const absl::string_view version = absl::StripSuffix(full_version, "-dev");
+    if (value != version) {
+      std::cerr << name << " is \"" << value << "\", but this is protoc "
+                << version << "." << std::endl;
+      return PARSE_ARGUMENT_FAIL;
+    }
+
   } else if (name == "--disallow_services") {
     disallow_services_ = true;
   } else if (name == "--unsafe_allow_out_dir_escape") {
@@ -3022,6 +3034,9 @@ Parse PROTO_FILES and generate output based on the options given:
                               the --descriptor_set_in descriptors will be
                               checked for required proto file.
   --version                   Show version info and exit.
+  --require_version=VERSION   Fail unless this is the given version of protoc,
+                              such as 39.0 or 39.0-rc1. A development version
+                              counts as the version without "-dev".
   -h, --help                  Show this text and exit.
   --encode=MESSAGE_TYPE       Read a text-format message of the given type
                               from standard input and write it in binary

@@ -46,6 +46,7 @@
 #include "absl/strings/str_join.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
+#include "absl/strings/strip.h"
 #include "absl/strings/substitute.h"
 #include "google/protobuf/compiler/code_generator.h"
 #include "google/protobuf/compiler/command_line_interface.h"
@@ -5893,6 +5894,73 @@ TEST_F(CommandLineInterfaceTest, MissingValueAtEndError) {
 
   ExpectErrorText("Missing value for flag: --test_out\n");
 }
+
+// The version of protoc, without the "-dev" of a development version.
+std::string ProtocVersion() {
+  return std::string(absl::StripSuffix(
+      absl::StrCat(internal::ProtocVersionString(GOOGLE_PROTOBUF_VERSION),
+                   GOOGLE_PROTOBUF_VERSION_SUFFIX),
+      "-dev"));
+}
+
+TEST_F(CommandLineInterfaceTest, RequireVersionMatch) {
+  CreateTempFile("foo.proto",
+                 "syntax = \"proto2\";\n"
+                 "message Foo {}\n");
+
+  Run(absl::StrCat("protocol_compiler --require_version=", ProtocVersion(),
+                   " --test_out=$tmpdir --proto_path=$tmpdir foo.proto"));
+
+  ExpectNoErrors();
+  ExpectGenerated("test_generator", "", "foo.proto", "Foo");
+}
+
+struct RequireVersionMismatchTestCase {
+  absl::string_view test_name;
+  // The value of --require_version. $0 is the version of protoc.
+  absl::string_view value;
+};
+
+class RequireVersionMismatchTest
+    : public CommandLineInterfaceTest,
+      public testing::WithParamInterface<RequireVersionMismatchTestCase> {};
+
+TEST_P(RequireVersionMismatchTest, Fails) {
+  const std::string value = absl::Substitute(GetParam().value, ProtocVersion());
+  CreateTempFile("foo.proto",
+                 "syntax = \"proto2\";\n"
+                 "message Foo {}\n");
+
+  Run(absl::StrCat("protocol_compiler --require_version=", value,
+                   " --test_out=$tmpdir --proto_path=$tmpdir foo.proto"));
+
+  ExpectErrorText(
+      absl::Substitute("--require_version is \"$0\", but this is protoc $1.\n",
+                       value, ProtocVersion()));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    RequireVersionMismatch, RequireVersionMismatchTest,
+    testing::Values(
+        RequireVersionMismatchTestCase{
+            "OtherVersion",
+            "3.0",
+        },
+        RequireVersionMismatchTestCase{
+            "VersionIsPrefix",
+            "$00",
+        },
+        RequireVersionMismatchTestCase{
+            "ReleaseCandidate",
+            "$0-rc1",
+        },
+        RequireVersionMismatchTestCase{
+            "Empty",
+            "",
+        }),
+    [](const testing::TestParamInfo<RequireVersionMismatchTestCase>& info) {
+      return std::string(info.param.test_name);
+    });
 
 TEST_F(CommandLineInterfaceTest, Proto3OptionalDisallowedNoCodegenSupport) {
   CreateTempFile("google/foo.proto",

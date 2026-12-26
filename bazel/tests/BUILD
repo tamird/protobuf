@@ -17,6 +17,7 @@ load(":proto_common_check_collocated_tests.bzl", "proto_common_check_collocated_
 load(":proto_common_compile_tests.bzl", "proto_common_compile_test_suite")
 load(":proto_common_declare_generated_files_tests.bzl", "proto_common_declare_generated_files_test_suite")
 load(":proto_common_should_generate_tests.bzl", "proto_common_should_generate_test_suite")
+load(":protoc_authenticity_tests.bzl", "protoc_authenticity_test_suite")
 
 package(default_applicable_licenses = ["//:license"])
 
@@ -35,6 +36,8 @@ cc_toolchain_test_suite(name = "cc_toolchain_test_suite")
 cc_proto_library_test_suite(name = "cc_proto_library_tests")
 
 proto_bzl_test_suite_tests(name = "proto_bzl_test_suite")
+
+protoc_authenticity_test_suite(name = "protoc_authenticity_test_suite")
 
 bzl_library(
     name = "proto_bzl_test_suite_bzl",
